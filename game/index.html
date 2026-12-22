@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Turbo Tumble Kart GP — a tiny kart racer</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='42' fill='%23222'/%3E%3Ccircle cx='50' cy='50' r='20' fill='%23e33'/%3E%3Ccircle cx='50' cy='50' r='8' fill='%23fff'/%3E%3C/svg%3E">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; overflow: hidden; background: #79b84a; }
+  body { font-family: 'Trebuchet MS', 'Segoe UI', Verdana, sans-serif; color: #fff; }
+  #wrap { position: fixed; inset: 0; }
+  canvas#race { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .panel {
+    position: absolute; background: rgba(16, 24, 40, .78);
+    border: 2px solid rgba(255,255,255,.28); border-radius: 16px;
+    box-shadow: 0 10px 30px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.18);
+    backdrop-filter: blur(3px);
+  }
+  .hidden { display: none !important; }
+
+  /* ---- race HUD ---- */
+  #hudPos { top: 14px; left: 16px; padding: 8px 20px 10px; text-align: center; }
+  #hudPos .big { font-size: 54px; font-weight: 900; line-height: 1; font-style: italic;
+    text-shadow: 3px 3px 0 #c0392b, 6px 6px 0 rgba(0,0,0,.35); }
+  #hudPos .big sup { font-size: 24px; }
+  #hudPos .of { font-size: 13px; letter-spacing: .18em; color: #cfe3ff; text-transform: uppercase; }
+  #hudLap { top: 14px; right: 16px; padding: 10px 18px; text-align: right; min-width: 196px; }
+  #hudLap .lap { font-size: 30px; font-weight: 900; font-style: italic; line-height: 1.05; }
+  #hudLap .lap span { color: #ffd166; }
+  #hudLap .times { font-family: 'Courier New', monospace; font-size: 14.5px; color: #dbeafe; line-height: 1.45; }
+  #hudLap .times b { color: #fff; }
+  #standings { top: 168px; left: 16px; padding: 9px 13px; font-size: 14px; min-width: 148px; }
+  #standings .row { display: flex; align-items: center; gap: 7px; padding: 1.5px 0; color: #e5eefc; }
+  #standings .row.me { color: #ffd166; font-weight: 900; }
+  #standings .dot { width: 11px; height: 11px; border-radius: 50%; border: 2px solid rgba(255,255,255,.75); flex: none; }
+  #standings .gap { margin-left: auto; font-family: 'Courier New', monospace; font-size: 12px; color: #a9c3e8; }
+  #itemSlot { left: 16px; bottom: 16px; width: 92px; height: 92px; display: flex;
+    flex-direction: column; align-items: center; justify-content: center; gap: 0; }
+  #itemSlot .icon { font-size: 44px; line-height: 1.05; filter: drop-shadow(0 3px 4px rgba(0,0,0,.55)); }
+  #itemSlot .lab { font-size: 10.5px; letter-spacing: .16em; color: #cfe3ff; text-transform: uppercase; }
+  #itemSlot.ready { border-color: #ffd166; box-shadow: 0 0 0 3px rgba(255,209,102,.35), 0 10px 30px rgba(0,0,0,.45); }
+  #speedo { right: 16px; bottom: 16px; padding: 8px 18px 10px; text-align: right; }
+  #speedo .kmh { font-size: 44px; font-weight: 900; font-style: italic; line-height: 1; }
+  #speedo .unit { font-size: 12px; letter-spacing: .2em; color: #cfe3ff; }
+  #boostWrap { margin-top: 6px; width: 168px; height: 12px; border-radius: 7px;
+    background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.35); overflow: hidden; }
+  #boostFill { height: 100%; width: 0%; border-radius: 7px;
+    background: linear-gradient(90deg, #38bdf8, #818cf8, #f472b6, #fbbf24); transition: width .05s linear; }
+  #boostLab { font-size: 10px; letter-spacing: .22em; color: #cfe3ff; margin-top: 3px; text-transform: uppercase; }
+  #minimapBox { right: 16px; bottom: 150px; padding: 8px; }
+  #minimap { display: block; }
+  #banner {
+    position: absolute; left: 50%; top: 21%; transform: translate(-50%,-50%) rotate(-3deg);
+    font-size: clamp(40px, 8vw, 92px); font-weight: 900; font-style: italic; letter-spacing: .01em;
+    color: #fff; text-shadow: 4px 4px 0 #c0392b, 9px 9px 0 rgba(0,0,0,.35);
+    pointer-events: none; white-space: nowrap; text-align: center;
+  }
+  #banner.small { font-size: clamp(26px, 4.6vw, 52px); }
+  #wrongWay {
+    position: absolute; left: 50%; top: 34%; transform: translateX(-50%);
+    font-size: 30px; font-weight: 900; color: #fff; background: rgba(192,57,43,.88);
+    border: 3px solid #fff; border-radius: 14px; padding: 6px 22px; pointer-events: none;
+  }
+  #toast {
+    position: absolute; left: 50%; bottom: 128px; transform: translateX(-50%);
+    padding: 8px 20px; font-size: 16.5px; font-weight: bold; pointer-events: none; white-space: nowrap;
+  }
+  #sideBtns { position: absolute; right: 16px; top: 50%; transform: translateY(-50%);
+    display: flex; flex-direction: column; gap: 8px; }
+  .sideBtn { font-family: inherit; font-size: 14px; font-weight: bold; cursor: pointer; color: #fff;
+    background: rgba(16,24,40,.8); border: 2px solid rgba(255,255,255,.3);
+    border-radius: 999px; padding: 7px 15px; }
+  .sideBtn:hover { background: rgba(40,60,100,.9); }
+
+  /* ---- touch controls ---- */
+  #touch { position: absolute; inset: auto 0 0 0; height: 46%; pointer-events: none; }
+  .tbtn { position: absolute; pointer-events: auto; width: 78px; height: 78px; border-radius: 50%;
+    background: rgba(16,24,40,.5); border: 2px solid rgba(255,255,255,.5); color: #fff;
+    font-size: 30px; font-weight: 900; display: flex; align-items: center; justify-content: center;
+    user-select: none; touch-action: none; }
+  .tbtn.on { background: rgba(255,209,102,.65); }
+  .tbtn small { position: absolute; bottom: 7px; font-size: 9px; letter-spacing: .14em; }
+  #tLeft { left: 18px; bottom: 118px; } #tRight { left: 112px; bottom: 118px; }
+  #tGas { right: 18px; bottom: 118px; width: 92px; height: 92px; font-size: 36px; }
+  #tBrake { right: 126px; bottom: 108px; }
+  #tDrift { right: 30px; bottom: 226px; }
+  #tItem { left: 30px; bottom: 226px; }
+
+  /* ---- overlay cards ---- */
+  #overlay { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    background: radial-gradient(ellipse at 50% 38%, rgba(10,20,40,.08), rgba(6,12,26,.62) 82%); }
+  #card { width: min(94vw, 720px); max-height: 94vh; overflow-y: auto; padding: 26px 38px 24px; text-align: center; }
+  #card .kicker { letter-spacing: .32em; font-size: 12px; color: #ffd166; text-transform: uppercase; font-weight: bold; }
+  #card h1 { font-size: clamp(38px, 7vw, 62px); font-weight: 900; font-style: italic; line-height: 1.02;
+    margin: 6px 0 2px; text-shadow: 3px 3px 0 #c0392b, 7px 7px 0 rgba(0,0,0,.35); }
+  #card h2 { font-size: 19px; font-weight: bold; color: #bcd6ff; font-style: italic; }
+  #card p { margin: 12px auto 0; font-size: 16px; line-height: 1.55; color: #e8f1ff; max-width: 600px; }
+  #card .keys { margin: 15px auto 2px; display: flex; flex-wrap: wrap; gap: 7px; justify-content: center; font-size: 13px; }
+  .key { border: 1px solid rgba(255,255,255,.45); border-bottom-width: 3px; border-radius: 7px;
+    padding: 4px 9px; background: rgba(255,255,255,.1); font-family: 'Courier New', monospace; }
+  .btnRow { margin-top: 16px; display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+  button.big { font-family: inherit; font-size: 19px; font-weight: 900; font-style: italic; cursor: pointer;
+    color: #40260a; background: linear-gradient(180deg,#ffe29a,#ffb703);
+    border: 2px solid #fff3d6; border-radius: 999px; padding: 12px 34px;
+    box-shadow: 0 8px 26px rgba(255,183,3,.4); }
+  button.big:hover { filter: brightness(1.08); transform: translateY(-1px); }
+  button.ghost { background: rgba(255,255,255,.1); color: #fff; border: 2px solid rgba(255,255,255,.4);
+    font-family: inherit; font-size: 15px; font-weight: bold; cursor: pointer;
+    border-radius: 999px; padding: 10px 20px; }
+  button.ghost.sel { outline: 3px solid #ffd166; background: rgba(255,209,102,.2); }
+  #trophy { font-size: 66px; margin-top: 8px; line-height: 1.05; filter: drop-shadow(0 8px 18px rgba(0,0,0,.5)); }
+  table#results { margin: 14px auto 4px; border-collapse: collapse; width: min(520px, 92%);
+    font-size: 16px; }
+  table#results td, table#results th { padding: 6px 12px; text-align: left; }
+  table#results th { font-size: 11.5px; letter-spacing: .18em; color: #a9c3e8; text-transform: uppercase;
+    border-bottom: 2px solid rgba(255,255,255,.3); }
+  table#results tr.me td { background: rgba(255,209,102,.22); font-weight: 900; color: #ffe9b0; }
+  table#results td.pos { font-weight: 900; font-style: italic; font-size: 19px; width: 52px; }
+  table#results td.tm { font-family: 'Courier New', monospace; text-align: right; }
+  table#results .dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%;
+    border: 2px solid rgba(255,255,255,.8); margin-right: 8px; vertical-align: -1px; }
+  #bestLine { margin-top: 10px; font-size: 14px; color: #bcd6ff; font-family: 'Courier New', monospace; }
+  @media (max-width: 760px) {
+    #standings { display: none; }
+    #hudPos .big { font-size: 38px; }
+    #hudLap { min-width: 0; } #hudLap .lap { font-size: 21px; } #hudLap .times { font-size: 12px; }
+    #minimapBox { bottom: auto; top: 128px; } #minimap { width: 92px; height: 72px; }
+    #itemSlot { width: 66px; height: 66px; bottom: 210px; } #itemSlot .icon { font-size: 32px; }
+    #speedo { bottom: 210px; } #speedo .kmh { font-size: 30px; } #boostWrap { width: 110px; }
+    #card { padding: 20px 18px; }
+  }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="race" width="1280" height="720"></canvas>
+
+  <div id="hudPos" class="panel hidden"><div class="big" id="posBig">8<sup>th</sup></div><div class="of">of 8 racers</div></div>
+  <div id="standings" class="panel hidden"></div>
+  <div id="hudLap" class="panel hidden">
+    <div class="lap">LAP <span id="lapNow">1</span>/3</div>
+    <div class="times">TIME <b id="tNow">0:00.00</b><br>LAST <b id="tLast">--:--.--</b> · BEST <b id="tBest">--:--.--</b></div>
+  </div>
+  <div id="itemSlot" class="panel hidden"><div class="icon" id="itemIcon">·</div><div class="lab" id="itemLab">no item</div></div>
+  <div id="minimapBox" class="panel hidden"><canvas id="minimap" width="172" height="134"></canvas></div>
+  <div id="speedo" class="panel hidden">
+    <div><span class="kmh" id="kmh">0</span> <span class="unit">KM/H</span></div>
+    <div id="boostWrap"><div id="boostFill"></div></div>
+    <div id="boostLab">drift boost</div>
+  </div>
+  <div id="banner" class="hidden"></div>
+  <div id="wrongWay" class="hidden">⚠ WRONG WAY!</div>
+  <div id="toast" class="panel hidden"></div>
+  <div id="sideBtns" class="hidden">
+    <button class="sideBtn" id="pauseBtn">⏸ Pause</button>
+    <button class="sideBtn" id="muteBtn">🔊 Sound</button>
+    <button class="sideBtn" id="restartBtn">↺ Restart</button>
+  </div>
+
+  <div id="touch" class="hidden">
+    <div class="tbtn" id="tLeft">◀</div>
+    <div class="tbtn" id="tRight">▶</div>
+    <div class="tbtn" id="tItem">🎁<small>ITEM</small></div>
+    <div class="tbtn" id="tDrift">🌀<small>DRIFT</small></div>
+    <div class="tbtn" id="tBrake">▼<small>BRAKE</small></div>
+    <div class="tbtn" id="tGas">▲<small>GAS</small></div>
+  </div>
+
+  <div id="overlay">
+    <div id="card" class="panel">
+      <div class="kicker" id="cardKicker">Sunnyvale Circuit · 3 laps · 8 racers</div>
+      <div id="trophy" class="hidden">🏆</div>
+      <h1 id="cardTitle">Turbo Tumble<br>Kart GP</h1>
+      <h2 id="cardSub">drift the corners, dodge the bananas</h2>
+      <p id="cardBody">Eight karts, three laps, one very smug banana peel between you and the
+        trophy. Hold a drift through the hairpin to charge a boost, grab item boxes for
+        shells, stars and mushrooms — and whatever you do, don't cut across the pond.</p>
+      <div id="resultsWrap" class="hidden">
+        <table id="results"><thead><tr><th>Pos</th><th>Racer</th><th style="text-align:right">Time / gap</th></tr></thead>
+        <tbody id="resultsBody"></tbody></table>
+        <div id="bestLine"></div>
+      </div>
+      <div class="keys" id="cardKeys">
+        <span class="key">↑ / W gas</span><span class="key">↓ / S brake</span>
+        <span class="key">← → steer</span><span class="key">Shift drift</span>
+        <span class="key">Space / E item</span><span class="key">P pause</span><span class="key">M mute</span>
+      </div>
+      <div class="btnRow" id="diffRow">
+        <button class="ghost" data-diff="chill">🌼 Chill</button>
+        <button class="ghost sel" data-diff="pro">🏁 Pro</button>
+        <button class="ghost" data-diff="turbo">🔥 Turbo</button>
+      </div>
+      <div class="btnRow">
+        <button class="big" id="startBtn">🏎️ &nbsp;Start your engines!</button>
+      </div>
+    </div>
+  </div>
+</div>
+<script type="module" src="src/game.js"></script>
+</body>
+</html>
