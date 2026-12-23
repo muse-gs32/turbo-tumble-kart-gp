@@ -1173,7 +1173,7 @@ function refreshHud() {
   const sorted = updatePlaces();
   $('standings').innerHTML = sorted.map((k) => {
     const gap = (p.progress - k.progress) / 400;
-    const gapTxt = k.isPlayer ? 'YOU' : `${gap > 0 ? '+' : ''}${gap.toFixed(1)}s`;
+    const gapTxt = k.isPlayer ? '—' : `${gap > 0 ? '+' : ''}${gap.toFixed(1)}s`;
     return `<div class="row${k.isPlayer ? ' me' : ''}"><span>${k.place}.</span>` +
       `<span class="dot" style="background:${k.def.body}"></span><span>${k.def.name}</span>` +
       `<span class="gap">${k.finished ? '🏁' : gapTxt}</span></div>`;
