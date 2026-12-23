@@ -13,14 +13,14 @@ peel between you and the trophy.
 
 ## The game
 
-- **Real kart physics** — velocity, grip and slide are simulated per kart.
-  Hold a drift through a corner to charge a two-stage boost (blue, then
-  pink for the mega), release to fire it. Grass drags you down, boost pads
-  sling you forward, and cutting the hairpin across the pond is slower
-  than it looks.
+- **Real kart physics** — velocity is split into forward and lateral
+  parts; grip kills the slide, drifting keeps it. Hold a drift through a
+  corner to charge a two-stage boost (blue, then pink for the mega),
+  release to fire it. Grass drags you down, the pond drags harder, boost
+  pads sling you forward.
 - **Seven AI rivals** — Pippa, Bruno, Ziggy, Momo, Kaito, Fern and Dusty
   follow the racing line, brake for the hairpin, drift the fast bends,
-  dodge your bananas, recover when stuck, and use their items with intent
+  dodge your bananas, recover when stuck, and use items with intent
   (shells when you're ahead, bananas when you're hunting them). Mild
   rubber-banding keeps the pack honest across three difficulties:
   🌼 Chill, 🏁 Pro, 🔥 Turbo.
